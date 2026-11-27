@@ -635,6 +635,21 @@ def put_whole_atm_conv_scalar_metrics():
                               f"description: {stat_description} for surface level {long_name} ({measurement_attrs['instrument']})"
                             )
     
+def put_gsi_minimization_metrics(outer_loops=(1, 2)):
+    """Register the scalar metric types stored by db_gsi_minimization.py
+    (score-hv gsi_minimization; the SFS analysis runs miter=2 outer loops)
+    """
+    from score_hv.harvesters.gsi_minimization import VALID_STATISTICS
+
+    for stat, description in VALID_STATISTICS.items():
+        for outer_loop in outer_loops:
+            put_scalar_metric_type(
+                f'gsi_{stat}_outer_loop_{outer_loop}',
+                'gsi_minimization',
+                long_name=f'GSI minimization {stat} (outer loop {outer_loop})',
+                stat_type=stat,
+                description=description)
+
 def put_these_conventional_data():
     """
     """
@@ -1261,6 +1276,7 @@ def run(request='array_metric_types'):
     #put_these_data2()
     put_these_data3()
     #put_whole_atm_conv_scalar_metrics()
+    #put_gsi_minimization_metrics()
     #put_these_conventional_data()
     #put_these_regions()
 

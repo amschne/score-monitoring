@@ -46,7 +46,7 @@
 {% endif %}
 
 [task parameters]
-    stats = file_count, gsi_obsfit, soca_obsfit    
+    stats = file_count, gsi_obsfit, gsi_minimization, soca_obsfit
     daily_background_stats = daily_mean_surface_background
     daily_analysis_stats = daily_mean_surface_analysis
 
@@ -79,6 +79,8 @@
             file_check => store_data & fv3gfs_sfc_mapper
             # obs usage vs. build_gsinfo intent (optional: never stalls the workflow)
             store_data<stats=gsi_obsfit> => obs_usage?
+            # reuse the gsistat log downloaded by store_data_gsi_obsfit
+            store_data<stats=gsi_obsfit> => store_data<stats=gsi_minimization>
 {% else %}
             # download the gsistat log and record obs usage; a failed cycle
             # (e.g. no log) is left for the dashboard to show as missing
@@ -108,6 +110,10 @@
         script = """
              db_${CYLC_TASK_PARAM_stats}.py $CYLC_TASK_CYCLE_POINT {{ ENV_PATH }}
         """
+    [[store_data<stats=gsi_minimization>]]
+        [[[events]]]
+            # GSI minimization problems are sent as cylc WARNING messages
+            mail events = submission failed, failed, retry, warning
     [[store_data_daily_fg]]
         execution retry delays = 60*PT1M # if job fails, wait one minute and try again
     [[store_data_daily_an]]

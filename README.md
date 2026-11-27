@@ -419,6 +419,13 @@ Metric type metadata will need to be registered when harvesting new metrics,
 such as using the inc_logs script or when a new harvester functionality is 
 added.
 
+GSI minimization diagnostics (`stats = ... gsi_minimization`, script
+*db_gsi_minimization.py*, score-hv harvester `gsi_minimization`) are stored
+as scalar metrics `gsi_<statistic>_outer_loop_<n>`; register them once with
+`put_gsi_minimization_metrics()` in *db_test1.py*. The task also sends a cylc
+`WARNING` message (mailed by the workflow) when GSI reports a step size
+"probable error" or a penalty increase in an outer loop.
+
 Depending on which values need to be registered, the user must first 
 comment/uncomment function calls in the main() function as found below: 
 
