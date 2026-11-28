@@ -41,12 +41,17 @@
                 downloads are the bottleneck. Pick the period with --icp/--fcp. #}
 {% set MODE = MODE | default('full') %}
 {% set CATCHUP_JOBS = CATCHUP_JOBS | default(32) | int %}
+{#- GSI_QMS_STATS: optional db_gsi_*.py tasks that store GSI quality
+      monitoring metrics from the gsistat file, e.g.
+      cylc play --set "GSI_QMS_STATS=['gsi_obs_summary', 'gsi_ozone']"
+      (runs in full mode only; see scripts/gsistat_store.py) #}
+{% set GSI_QMS_STATS = GSI_QMS_STATS | default([]) %}
 {% if MODE not in ['full', 'catchup'] %}
 {{ raise("MODE must be 'full' or 'catchup', not '" ~ MODE ~ "'") }}
 {% endif %}
 
 [task parameters]
-    stats = file_count, gsi_obsfit, soca_obsfit    
+    stats = file_count, gsi_obsfit, soca_obsfit{% for stat in GSI_QMS_STATS %}, {{ stat }}{% endfor %}
     daily_background_stats = daily_mean_surface_background
     daily_analysis_stats = daily_mean_surface_analysis
 
