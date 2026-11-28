@@ -151,6 +151,34 @@ def test_partial_unexpected_and_staged_not_assimilated(gsinfo_repo):
     assert status(results, RADIANCE, 'amsua_n15') == 'not_used'
 
 
+def test_channel_with_negative_variance_is_not_assimilated(gsinfo_repo):
+    # GSI resets a channel to iuse < 1 after the RADINFO echo (e.g. no bias
+    # coefficients); statsrad then still counts nobs_used but negates var
+    lines = gsistat()
+    row = next(i for i, line in enumerate(lines) if line.startswith('    2     2 amsua_n15'))
+    lines[row] = lines[row].replace('   1.000 ', '  -1.000 ', 1)
+    usage = parse_lines(lines)
+    assert usage.rad_channels[1][('amsua_n15', 2)] == 0
+    assert usage.rad_channels[1][('amsua_n15', 1)] == 500
+    results = evaluate(lines, gsinfo_repo)
+    assert status(results, RADIANCE, 'amsua_n15') == 'partial'
+
+
+def test_pw_sst_and_tcp_rows_are_checked():
+    lines = gsistat() + [line + '\n' for line in (
+        'current fit of precip. water data, ranges in mm',
+        ' o-g 01      pw asm 153 0000       120  0.100E+00  0.200E+01  0.500E+00  0.500E+00',
+        'current fit of conventional sst data, ranges in  C',
+        ' o-g 01     sst mon 181 0000        40  0.100E+00  0.200E+01  0.500E+00  0.500E+00',
+        'current fit of surface pressure data, ranges in mb',
+        ' o-g 01     tcp rej 112 0000         2  0.100E+00  0.200E+01  0.500E+00  0.500E+00')]
+    convinfo = {('pw', 153): {0: 1}, ('sst', 181): {0: -1}, ('tcp', 112): {0: 1}}
+    results = evaluate_cycle(parse_lines(lines), {}, {}, convinfo, {})
+    assert status(results, CONVENTIONAL, 'pw 153') == 'assimilated'
+    assert status(results, CONVENTIONAL, 'sst 181') == 'monitored'
+    assert status(results, CONVENTIONAL, 'tcp 112') == 'not_used'
+
+
 def test_summary_rows_of_one_sensor_are_added():
     """GSI prints one ``o-g`` row per obs_input entry, so a later row with no
     obs assimilated must not hide an earlier one: entries sharing a platform
