@@ -62,6 +62,21 @@ metadata in the register_metric_type() function and then comment out the
 register_experiment() and register_storage_location() functions from the main() 
 function "#register_experiment() and #register_storage_location()".
 
+### GSI quality monitoring tasks (db_gsi_*.py)
+The db_gsi_*.py tasks that use `scripts/gsistat_store.py` harvest the cycle's
+gsistat file with score-hv and store the metrics in score-db. Unlike the other
+db_*.py tasks, they register their own metric types: any metric type name that
+is not yet in score-db is registered before the metrics are stored. To check a
+task without score-db or S3, run it on a local gsistat file with `--dry-run`:
+
+```
+python scripts/db_gsi_<name>.py 20200101T06 .env-example \
+    --gsistat /path/to/gdas.t06z.gsistat --dry-run
+```
+
+They are not run by default. Turn them on in the cylc workflow (full mode) with
+`cylc play --set "GSI_QMS_STATS=['gsi_<name>', ...]"` (or `cylc vip`).
+
 ## Observation Usage Dashboard
 `scripts/obs_usage_dashboard.py` draws stop-light charts of every satellite
 radiance sensor, ozone sensor and conventional (PrepBUFR) data type, one page
