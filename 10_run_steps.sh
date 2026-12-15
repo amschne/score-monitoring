@@ -67,7 +67,7 @@ open_pr() {
         say "$repo: draft PR already open: $(cat "$STATE/$key")"
         return
     fi
-    git clone -q "$REMOTE/$repo.git" "$WORK/$repo"
+    git clone -q --filter=blob:none --no-checkout "$REMOTE/$repo.git" "$WORK/$repo"
     cd "$WORK/$repo"
     git checkout -q -b "$BRANCH" "$base_sha"
     as_amschne am -q --committer-date-is-author-date --ignore-whitespace "$H/$patch" \
