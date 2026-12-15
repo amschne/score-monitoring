@@ -1,0 +1,89 @@
+From 125d0a6f4afcf7564c3a309d25ff912bda4177f5 Mon Sep 17 00:00:00 2001
+From: amschne <3137751+amschne@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 23:42:23 +0000
+Subject: [PATCH] Document the meaning of the GSI radiance statistic names
+
+Comments only: no code change.
+
+Adds a note after the statistics lists in db_gsi_obsfit.py and
+db_cfsr_gdas_gsi_obsfit.py, and at the metric-type registration in
+db_test1.py. The names are score-db metric names and stay as they are,
+but 'variance' is the satinfo observation error standard deviation (K,
+negative for passive channels) and 'sqrt_bias' is the RMS of the
+bias-corrected departure. Checked against DingLiuNOAA/GSI c9e1d87, the GSI
+pinned by NOAA-PSL/global-workflow psl-develop.
+
+Co-authored-by: copilot-swe-agent[bot] <198982749+Copilot@users.noreply.github.com>
+---
+ scripts/db_cfsr_gdas_gsi_obsfit.py |  5 +++++
+ scripts/db_gsi_obsfit.py           | 25 +++++++++++++++++++++++++
+ scripts/db_test1.py                |  7 +++++++
+ 3 files changed, 37 insertions(+)
+
+diff --git a/scripts/db_cfsr_gdas_gsi_obsfit.py b/scripts/db_cfsr_gdas_gsi_obsfit.py
+index 8f2acfa..8a89fd5 100755
+--- a/scripts/db_cfsr_gdas_gsi_obsfit.py
++++ b/scripts/db_cfsr_gdas_gsi_obsfit.py
+@@ -54,4 +54,9 @@ statistics = ['nobs_used',
+               'sqrt_bias',
+               'std']
++# Same columns as in db_gsi_obsfit.py; see the note there: 'variance' is
++# the observation error standard deviation (negative for passive channels)
++# and 'sqrt_bias' is the RMS of the bias-corrected departure. That note was
++# checked against the psl-develop GSI (DingLiuNOAA/GSI c9e1d87); the CFSR logs
++# come from the CFSR-era GSI, which was not checked.
+ 
+ input_cycle = sys.argv[1]
+diff --git a/scripts/db_gsi_obsfit.py b/scripts/db_gsi_obsfit.py
+index bb153fa..3e5ea94 100755
+--- a/scripts/db_gsi_obsfit.py
++++ b/scripts/db_gsi_obsfit.py
+@@ -53,4 +53,29 @@ statistics = ['nobs_used',
+               'sqrt_bias',
+               'std']
++# What these names mean (checked against the GSI pinned by NOAA-PSL/
++# global-workflow psl-develop, DingLiuNOAA/GSI c9e1d87). They are score-db
++# metric names ({sensor}_{stat}_GSIstage_{N}), so they are kept as they are:
++# do not rename them, and do not read them literally. They are the columns of
++# the gsistat (fort.207) per-channel table parsed by score-hv
++# gsi_satellite_radiance_channel; departures are observed minus simulated
++# brightness temperature, after bias correction unless stated:
++#   nobs_used       obs that passed QC; includes passive channels, so it is
++#                   not the number assimilated
++#   nobs_tossed     obs rejected by the gross check only
++#   variance        NOT a variance: the satinfo observation error standard
++#                   deviation (K), negative when the channel's run-time use
++#                   flag is < 1 (passive, not assimilated at that stage)
++#   bias_pre_corr   mean departure before bias correction (K)
++#   bias_post_corr  mean departure after bias correction (K)
++#   penalty         mean penalty contribution per observation
++#   sqrt_bias       NOT sqrt(bias): RMS of the departure (K)
++#   std             standard deviation of the departure (K)
++# 'use' is the RADINFO_READ echo flag as read (GSI may set a channel passive
++# afterwards; the sign of 'variance' shows the flag in effect). GSIstage_N is
++# the N-th radiance block (o-g 0N): 1 = O-B, 2 = O-A after the 1st outer
++# loop, 3 = final O-A (present when miter=2 and write_diag(3) is true).
++# Details: the notes under VALID_STATISTICS in score-hv
++# gsi_satellite_radiance_channel.py and the radiance statistic glossary on
++# NOAA-PSL/score-plotting#30.
+ 
+ input_cycle = sys.argv[1]
+diff --git a/scripts/db_test1.py b/scripts/db_test1.py
+index e980e17..5676756 100755
+--- a/scripts/db_test1.py
++++ b/scripts/db_test1.py
+@@ -449,4 +449,11 @@ def put_these_data2():
+                 'sqrt_bias',
+                 'std')
++    # Registered as {instrument}_{stat}_GSIstage_{N} with measurement_units
++    # 'K' for every name. Two names are misnomers, kept because they are
++    # score-db metric names: 'variance' is the satinfo observation error
++    # standard deviation (K, negative for passive channels) and 'sqrt_bias'
++    # is the RMS of the bias-corrected departure (K). The counts, 'penalty'
++    # and the 'use' flag are dimensionless despite the 'K'. See the note
++    # after the statistics list in db_gsi_obsfit.py.
+     its = (1, 2, 'None')
+     its = [1,2,3,None]
+-- 
+2.56.1
+

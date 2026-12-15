@@ -1,0 +1,96 @@
+From cacd7ac3170eee2b16bd2fee6a526f7b2cd9744c Mon Sep 17 00:00:00 2001
+From: amschne <3137751+amschne@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 23:42:23 +0000
+Subject: [PATCH] Document the GSI meaning of the radiance channel statistics
+
+Comments only: no code, longname or harvested-output change.
+
+The statistic names are score-db metric names, so they stay, but two are
+misnomers. 'variance' is the satinfo observation error standard deviation
+(K), which GSI negates when a channel's run-time use flag is < 1, and
+'sqrt_bias' is the RMS of the bias-corrected departure. Also note that
+'nobs_used' counts QC-passed obs including passive channels, and that the
+GSI stage counter matches o-g 0N.
+
+Checked against DingLiuNOAA/GSI c9e1d87, the GSI pinned by
+NOAA-PSL/global-workflow psl-develop (statsrad.f90 and setuprad.f90 are
+identical to NOAA-EMC/GSI develop 5cedbce).
+
+Co-authored-by: copilot-swe-agent[bot] <198982749+Copilot@users.noreply.github.com>
+---
+ .../gsi_satellite_radiance_channel.py         | 49 +++++++++++++++----
+ 1 file changed, 39 insertions(+), 10 deletions(-)
+
+diff --git a/src/score_hv/harvesters/gsi_satellite_radiance_channel.py b/src/score_hv/harvesters/gsi_satellite_radiance_channel.py
+index d3314de..bdae4f1 100755
+--- a/src/score_hv/harvesters/gsi_satellite_radiance_channel.py
++++ b/src/score_hv/harvesters/gsi_satellite_radiance_channel.py
+@@ -25,5 +25,6 @@ VALID_VARIABLES = (
+         'var',
+         'varch_cld',
+-        'use',
++        'use', # run satinfo use flag as echoed by RADINFO_READ; GSI may set a
++               # channel passive afterwards (see the 'variance' notes)
+         'ermax',
+         'b_rad',
+@@ -34,15 +35,39 @@ VALID_VARIABLES = (
+         BIAS_CORR_COEF_STR)
+ 
+-# GSI statistics varying by instrument channel
++# GSI statistics varying by instrument channel, in the column order of the
++# per-channel table that GSI statsrad.f90 writes to fort.207 (format 1102).
++# The names are score-db metric names ({sensor}_{stat}_GSIstage_{N}) and are
++# kept for compatibility; 'variance' and 'sqrt_bias' are misnomers (see the
++# notes below the tuple).
+ VALID_STATISTICS = (
+-    'nobs_used', # number of obs used in GSI analysis
+-    'nobs_tossed', # number of obs tossed by gross check
+-    'variance', # variance for each satellite channel
+-    'bias_pre_corr', # observation minus guess before bias correction
+-    'bias_post_corr', # observation minus guess after bias correction
+-    'penalty', # penalty contribution
+-    'sqrt_bias', # square root of (o-g with bias correction)**2 (?)
+-    'std' # standard deviation
++    'nobs_used', # number of obs that passed QC (includes passive channels)
++    'nobs_tossed', # number of obs tossed by the gross check
++    'variance', # MISNOMER: obs error standard deviation (K), signed; see notes
++    'bias_pre_corr', # mean observation minus guess before bias correction (K)
++    'bias_post_corr', # mean observation minus guess after bias correction (K)
++    'penalty', # mean penalty contribution per observation
++    'sqrt_bias', # MISNOMER: RMS of obs minus guess after bias correction (K)
++    'std' # standard deviation of obs minus guess after bias correction (K)
+ )
++# Notes, checked against the GSI pinned by NOAA-PSL/global-workflow
++# psl-develop (DingLiuNOAA/GSI c9e1d87; its statsrad.f90 and setuprad.f90
++# are identical to NOAA-EMC/GSI develop 5cedbce):
++# - 'variance' is svar = varch(i) (statsrad.f90:121-122): the satinfo error
++#   column, which GSI uses as the observation error standard deviation in K
++#   (setuprad.f90:577, 1359, 1376: varinv = 1/error0**2). It is not a
++#   variance. GSI negates it when the channel's use flag iuse_rad < 1 at run
++#   time (passive: 0 = QC only, -1 = monitor), so a negative value means the
++#   channel was not assimilated at that stage. The 'use' variable is the
++#   flag as read; GSI can later set a new channel without bias coefficients
++#   to -1 (radinfo.f90:1153-1157), which only the sign of 'variance' shows.
++# - 'sqrt_bias' is stats(4) = sqrt(sum((O-B after bias correction)**2)/n)
++#   (statsrad.f90:131): the RMS of the departure, not sqrt(bias). 'std' is
++#   sqrt(rms**2 - mean**2) (statsrad.f90:133).
++# - 'nobs_used' counts every observation with nonzero weight after QC, with
++#   no use-flag test (setuprad.f90:1923-1934), so passive channels are
++#   counted when passive_bc is on (as in the psl-develop gsiparm).
++# - A channel row is written only when nobs_used > 0 (statsrad.f90:120).
++# - The longnames set in get_channel_stats keep their original wording so
++#   the harvested output does not change.
+ 
+ GSISatelliteRadianceChannelStat = namedtuple(
+@@ -435,4 +460,8 @@ class GSISatelliteRadianceChannelHv(object):
+                 completion of the final summary section
+                 """
++                # GSI writes one radiance block per setuprhsall call, so stage
++                # N is o-g 0N: 1 = O-B; 2 = O-A after the 1st outer loop; 3 =
++                # final O-A after the 2nd outer loop when miter=2 and
++                # write_diag(3) is true (as in the psl-develop gsiparm).
+                 finalsummary_read = False
+                 self.gsi_stage += 1
+-- 
+2.56.1
+
